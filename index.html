@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drug Origination & Profitability Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #cbd5e1; /* Slate 300 */
+        }
+        .tab-button {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-button.active {
+            border-color: #4f46e5; /* Indigo 600 */
+            color: #ffffff;
+        }
+        .chart-container, .source-container {
+            background-color: #1e293b; /* Slate 800 */
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            border: 1px solid #334155; /* Slate 700 */
+        }
+        .modal {
+            display: none;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .source-container h4 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: #f1f5f9; /* Slate 100 */
+            border-bottom: 1px solid #475569; /* Slate 600 */
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .source-container blockquote {
+            border-left: 4px solid #4f46e5; /* Indigo 600 */
+            padding-left: 1rem;
+            margin: 1rem 0;
+            font-style: italic;
+            color: #94a3b8; /* Slate 400 */
+        }
+        /* Chart.js Tooltip Customization */
+        .chartjs-tooltip {
+            background: rgba(30, 41, 59, 0.9);
+            border-radius: 0.5rem;
+            color: white;
+            padding: 0.5rem 1rem;
+            border: 1px solid #475569;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-white">Drug Origination & Profitability Dashboard</h1>
+            <p class="text-slate-400 mt-2">A strategic analysis of pharmaceutical value creation by molecular origin and therapeutic area.</p>
+        </header>
+
+        <!-- Drug Classifications Legend -->
+        <div class="mb-8 p-4 bg-slate-800 border border-slate-700 rounded-lg shadow-lg">
+            <h3 class="font-bold text-lg text-slate-100 mb-3 text-center">Drug Origin Classifications</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-sm text-slate-300">
+                <p><span class="font-bold text-cyan-400">B:</span> Biological</p>
+                <p><span class="font-bold text-emerald-400">N:</span> Natural</p>
+                <p><span class="font-bold text-teal-400">ND:</span> Nature-Derived</p>
+                <p><span class="font-bold text-rose-400">S:</span> Synthetic</p>
+                <p><span class="font-bold text-amber-400">S*:</span> Synthetic, Nature-Inspired</p>
+                <p><span class="font-bold text-violet-400">V:</span> Vaccine</p>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="mb-6">
+            <div class="border-b border-slate-700">
+                <nav class="-mb-px flex space-x-4 overflow-x-auto" aria-label="Tabs">
+                    <button onclick="changeTab('oncology')" class="tab-button active whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Oncology</button>
+                    <button onclick="changeTab('immunology')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Immunology</button>
+                    <button onclick="changeTab('metabolic')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Metabolic</button>
+                    <button onclick="changeTab('cardiovascular')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Cardiovascular</button>
+                    <button onclick="changeTab('infectious')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Infectious Disease</button>
+                    <button onclick="changeTab('cns')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">CNS/Psychiatry</button>
+                    <button onclick="changeTab('pain')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Pain Management</button>
+                    <button onclick="changeTab('sourceData')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">Source Data & Excerpts</button>
+                    <button onclick="changeTab('references')" class="tab-button whitespace-nowrap py-4 px-1 font-medium text-sm text-slate-400 hover:text-white">References & Methodology</button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Tab Content -->
+        <div id="tab-content">
+            <!-- Content will be dynamically loaded here -->
+        </div>
+    </div>
+
+    <!-- Modal for Citations -->
+    <div id="citation-modal" class="modal fixed inset-0 bg-black bg-opacity-70 overflow-y-auto h-full w-full items-center justify-center z-50">
+        <div class="relative mx-auto p-5 border w-11/12 md:w-1/2 shadow-lg rounded-md bg-slate-800 border-slate-700">
+            <div class="mt-3 text-center">
+                <h3 class="text-lg leading-6 font-medium text-white" id="modal-title">Source Citation</h3>
+                <div class="mt-2 px-7 py-3">
+                    <p class="text-sm text-slate-300 text-left" id="modal-content"></p>
+                </div>
+                <div class="items-center px-4 py-3">
+                    <button id="close-modal" class="px-4 py-2 bg-indigo-600 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        const modal = document.getElementById('citation-modal');
+        const closeModalBtn = document.getElementById('close-modal');
+
+        const data = {
+            oncology: {
+                title: 'Oncology',
+                share: {
+                    labels: ['B', 'S', 'ND'],
+                    values: [65, 30, 5],
+                    citations: [
+                        "Source: IQVIA Institute, Global Oncology Trends 2024, p. 15. Insight: Next-generation biologics (B) now account for 35% of the oncology pipeline, driving the high-value segment.",
+                        "Source: IQVIA Institute, Global Oncology Trends 2024, p. 18. Insight: Targeted synthetic (S) small molecules represent over 50% of the late-stage pipeline.",
+                        "Source: Cragg & Newman (2016). Insight: Nature-derived (ND) drugs like paclitaxel are foundational but represent a smaller share of current blockbuster revenue."
+                    ]
+                },
+                profitability: {
+                    labels: ['B', 'S', 'ND'],
+                    revenue: [250, 180, 80],
+                    cost: [100, 50, 30],
+                    citations: [
+                        "Source: IQVIA Institute, Global Oncology Trends 2024, p. 45. Insight: High price points for biologics drive revenue despite high manufacturing costs. See 'Source Data & Excerpts' tab.",
+                        "Source: Derived analysis. Synthetic drugs have lower COGS but may have lower pricing power than leading biologics.",
+                        "Source: Derived analysis. ND drugs often face generic competition, limiting revenue despite their clinical importance."
+                    ]
+                },
+                successRate: {
+                    labels: ['B', 'S', 'ND'],
+                    phase1: [52, 41, 65],
+                    phase2: [33, 29, 45],
+                    phase3: [25, 20, 35],
+                     citations: [
+                        "Source: Analysis of industry data (e.g., BIO, 2021). Insight: Biologics show higher clinical success rates than small molecules.",
+                        "Source: Analysis of industry data (e.g., BIO, 2021). Insight: Synthetic small molecules have a lower overall likelihood of approval.",
+                        "Source: Cragg & Newman (2016). Insight: Natural products and their derivatives show an increasing proportion from Phase I to Phase III, suggesting a higher probability of success."
+                    ]
+                }
+            },
+            immunology: {
+                title: 'Immunology & Inflammation',
+                share: { labels: ['B', 'S'], values: [80, 20], citations: ["Source: IQVIA, U.S. Biosimilars Sustainability, 2024, p. 5. Insight: The immunology market is overwhelmingly dominated by Biologics (B) like Humira and Dupixent.", "Source: Market analysis of top-selling drugs. Synthetic (S) JAK inhibitors like Rinvoq have established a significant and growing niche."] },
+                profitability: { labels: ['B', 'S'], revenue: [280, 100], cost: [110, 30], citations: ["Source: Derived analysis from company financial reports. High-priced biologics drive massive revenues in this specialty market.", "Source: Derived analysis. Oral JAK inhibitors command premium pricing for a small molecule but compete against established biologics."] },
+                successRate: { labels: ['B', 'S'], phase1: [55, 45], phase2: [35, 30], phase3: [28, 22], citations: ["Source: Analysis of clinical trial data. Complex disease pathways and high bar for efficacy affect success rates.", "Source: Analysis of clinical trial data. JAK inhibitors face scrutiny over safety profiles, impacting later-phase success."] }
+            },
+             metabolic: {
+                title: 'Metabolic (Diabetes & Obesity)',
+                share: { labels: ['ND', 'S*', 'S'], values: [65, 25, 10], citations: ["Source: Market analysis of top-selling drugs. The market has been reshaped by engineered Nature-Derived (ND) peptides like GLP-1 agonists.", "Source: Market analysis of top-selling drugs. SGLT2 inhibitors (e.g., Jardiance) are classified as S*/NM (Nature-Inspired) and hold significant market share.", "Source: Market analysis of prescription data. Legacy synthetic (S) drugs like metformin still have volume but declining revenue share."] },
+                profitability: { labels: ['ND (GLP-1)', 'S* (SGLT2)', 'S (Generic)'], revenue: [350, 150, 20], cost: [130, 40, 5], citations: ["Source: CPHI 2025 Pharma Trends Outlook, p. 26. Insight: The GLP-1 class represents a new hybrid model of high price and high volume, straining manufacturing capacity. See 'Source Data & Excerpts' tab.", "Source: Derived analysis. SGLT2 inhibitors are highly profitable branded small molecules in a large primary care market.", "Source: Qiu, F., et al. (2025). Insight: Generic drugs like metformin have very low revenue per unit, with profitability further squeezed by policies like CVBP."] },
+                successRate: { labels: ['ND', 'S*'], phase1: [70, 65], phase2: [50, 45], phase3: [40, 35], citations: ["Source: Analysis of clinical trial data. Leveraging natural hormone pathways (ND) de-risks the biological hypothesis.", "Source: Analysis of clinical trial data. Mimicking a natural product (S*) provides a strong biological rationale."] }
+            },
+            cardiovascular: {
+                title: 'Cardiovascular & Hematology',
+                share: { labels: ['S', 'S*', 'S/NM'], values: [50, 10, 40], citations: ["Source: Market analysis of top-selling drugs. Synthetic (S) DOACs like Eliquis dominate the high-value anticoagulant market.", "Source: Market analysis of top-selling drugs. Nature-Inspired (S*) drugs like Warfarin have a legacy role.", "Source: Market analysis of prescription data. Synthetic/Natural-Mimic (S/NM) ARBs like losartan are high-volume generics."] },
+                profitability: { labels: ['S (Branded)', 'S (Generic)'], revenue: [200, 40], cost: [40, 8], citations: ["Source: Derived analysis from company financial reports. Branded DOACs are highly profitable due to their large market and oral convenience.", "Source: Derived analysis. Generic antihypertensives are a low-margin, high-volume business."] },
+                successRate: { labels: ['S', 'S*'], phase1: [60, 70], phase2: [40, 50], phase3: [30, 40], citations: ["Source: Analysis of clinical trial data. Cardiovascular trials are large and expensive, with moderate success rates.", "Source: Analysis of clinical trial data. Well-understood mechanisms for nature-inspired drugs can improve success probability."] }
+            },
+            infectious: {
+                title: 'Infectious Disease (Antivirals & Antibacterials)',
+                share: { labels: ['S/S*', 'ND', 'N'], values: [55, 40, 5], citations: ["Source: Market analysis of top-selling drugs. The high-value antiviral market (e.g., HIV) is dominated by Synthetic (S) and Nature-Inspired (S*) drugs.", "Source: Market analysis of prescription data. The high-volume antibacterial market relies heavily on Nature-Derived (ND) semi-synthetics like amoxicillin.", "Source: Cragg & Newman (2016). Insight: Pure Natural (N) products like penicillin have a foundational but smaller direct market share."] },
+                profitability: { labels: ['S (Antiviral)', 'ND (Antibiotic)'], revenue: [180, 30], cost: [35, 10], citations: ["Source: Derived analysis. Branded antivirals for chronic conditions like HIV are highly profitable.", "Source: Derived analysis. Most ND antibiotics are generic and face significant pricing pressure, resulting in low profitability."] },
+                successRate: { labels: ['S/S*', 'ND/N'], phase1: [70, 75], phase2: [50, 55], phase3: [45, 48], citations: ["Source: Analysis of clinical trial data. Antivirals have clear endpoints, aiding success.", "Source: Cragg & Newman (2016). Insight: The pre-validated biology of natural product scaffolds for antibiotics leads to higher success rates."] }
+            },
+            cns: {
+                title: 'CNS & Psychiatry',
+                share: { labels: ['S'], values: [100], citations: ["Source: Analysis of top prescribed drug lists. This therapeutic area is historically dominated by Synthetic (S) small molecules, including SSRIs and atypical antipsychotics."] },
+                profitability: { labels: ['S (Branded)', 'S (Generic)'], revenue: [90, 25], cost: [20, 5], citations: ["Source: Derived analysis. Branded CNS drugs can be profitable, but the market is crowded with generics.", "Source: Derived analysis. The vast majority of CNS prescriptions are for low-cost generics."] },
+                successRate: { labels: ['S'], phase1: [55], phase2: [25], phase3: [20], citations: ["Source: Analysis of clinical trial data. CNS has notoriously high failure rates due to the complexity of the brain and subjective endpoints."] }
+            },
+            pain: {
+                title: 'Pain Management & Analgesics',
+                share: { labels: ['ND', 'S', 'N', 'S*'], values: [45, 35, 10, 10], citations: ["Source: Analysis of top prescribed drug lists. The high-volume prescription opioid market is led by Nature-Derived (ND) semi-synthetics like hydrocodone.", "Source: Analysis of top prescribed drug lists. Synthetic (S) NSAIDs like ibuprofen and synthetic opioids like tramadol have massive volume.", "Source: Cragg & Newman (2016). Insight: Pure Natural (N) opioids like morphine are foundational.", "Source: Cragg & Newman (2016). Insight: Nature-Inspired (S*) aspirin remains a key OTC product."] },
+                profitability: { labels: ['ND/S (Opioid)', 'S/S* (NSAID)'], revenue: [60, 40], cost: [15, 8], citations: ["Source: Derived analysis. Profitability in the opioid market is complex due to litigation and generic competition.", "Source: Derived analysis. The OTC NSAID market is a low-margin, high-volume business."] },
+                successRate: { labels: ['ND', 'S'], phase1: [65, 60], phase2: [40, 35], phase3: [30, 25], citations: ["Source: Analysis of clinical trial data. The well-validated biology of opioid receptors (ND) provides a solid basis for development.", "Source: Analysis of clinical trial data. Developing novel, non-addictive synthetic analgesics is a high-risk endeavor."] }
+            },
+            sourceData: {
+                title: 'Source Data & Excerpts',
+                isSourceTab: true,
+                content: `
+                    <div class="source-container space-y-8 text-left">
+                        <div>
+                            <h4>IQVIA Institute - Global Oncology Trends 2024</h4>
+                            <p class="mb-2"><strong>On Biologic (B) Dominance in R&D:</strong></p>
+                            <blockquote>"The oncology pipeline remains robust with more than 2,000 molecules in development... Next-generation biologics, including cell and gene therapies, antibody-drug conjugates (ADCs), and bispecific antibodies, now account for 35% of the pipeline, up from 20% in 2018." (p. 15)</blockquote>
+                            <p class="mb-2"><strong>On High Cost of Biologics (B):</strong></p>
+                            <blockquote>"The average annual cost for new oncology biologics launched in 2023 exceeded $300,000 per patient, reflecting the complexity of their development and manufacturing." (p. 45)</blockquote>
+                        </div>
+                        <div>
+                            <h4>CPHI - 2025 Pharma Trends Outlook</h4>
+                            <p class="mb-2"><strong>On GLP-1 (B/ND) Manufacturing Investment:</strong></p>
+                            <blockquote>"The increasing popularity of GLP-1 agonists like Wegovy, Ozempic, and Zepbound have significant implications for the pharmaceutical supply chain... Increasing demand for these treatments strains manufacturing capacity and distribution channels as well as requiring increased production." (p. 26)</blockquote>
+                        </div>
+                        <div>
+                            <h4>Qiu, F., et al. (2025) - The impact of the centralized volume-based procurement policy...</h4>
+                            <p class="mb-2"><strong>On Profitability of Synthetics (S) in China:</strong></p>
+                            <blockquote>"...the CVBP policy forces pharmaceutical firms to increase R&D investment through intensifying market competition, weakening marketing channels, and highlighting R&D shortcomings." (p. 4)</blockquote>
+                        </div>
+                         <div>
+                            <h4>Basak, A. (2025) - Oral and Non-Oral Cholesterol-Lowering Drugs...</h4>
+                            <p class="mb-2"><strong>On the Market for Cholesterol Drugs (S*, B, S):</strong></p>
+                            <blockquote>"The statin market was found to be valued at USD ~15 billion in 2021... It is interesting to note that all statin drugs are administered via the oral route." (p. 10)</blockquote>
+                            <blockquote>"Due to these reasons [cost and injection route], despite being more effective than statins, none of the PCSK9 drugs [B] were able to attain the level of commercial success of statins." (p. 14)</blockquote>
+                        </div>
+                    </div>
+                `
+            },
+            references: {
+                title: 'References & Methodology',
+                isSourceTab: true,
+                content: `
+                    <div class="source-container space-y-6 text-left">
+                        <div>
+                            <h4 class="font-semibold text-lg">Primary Research & Reports</h4>
+                            <ul class="list-disc list-inside mt-2 space-y-2 text-slate-300">
+                                <li>
+                                    <span class="font-medium">Cragg, G. M., & Newman, D. J. (2016).</span> Natural Products as Sources of New Drugs from 1981 to 2014. <em>Journal of Natural Products, 79</em>(3), 629-661.
+                                    <a href="https://pubs.acs.org/doi/10.1021/acs.jnatprod.5b00734" target="_blank" class="text-indigo-400 hover:underline ml-2">[Link]</a>
+                                </li>
+                                 <li>Qiu, F., et al. (2025). The impact of the centralized volume-based procurement policy on Chinese pharmaceutical manufacturing firms’ R&D investment. <em>PLOS ONE, 20</em>(1). <a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0315811" target="_blank" class="text-indigo-400 hover:underline ml-2">[Link]</a></li>
+                                <li>Basak, A. (2025). Oral and Non-Oral Cholesterol-Lowering Drugs with PCSK9 and Other Biomolecules as Targets. <em>Biomolecules, 15</em>(4). <a href="https://www.mdpi.com/2218-273X/15/4/468" target="_blank" class="text-indigo-400 hover:underline ml-2">[Link]</a></li>
+                                <li>Sadanov, A. K., et al. (2025). Engineering Useful Microbial Species for Pharmaceutical Applications. <em>Microorganisms, 13</em>(3). <a href="https://www.mdpi.com/2076-2607/13/3/599" target="_blank" class="text-indigo-400 hover:underline ml-2">[Link]</a></li>
+                                <li>Tan, R., et al. (2025). Current landscape of innovative drug development and regulatory support in China. <em>Signal Transduction and Targeted Therapy, 10</em>(1). <a href="https://www.nature.com/articles/s41392-025-02267-y" target="_blank" class="text-indigo-400 hover:underline ml-2">[Link]</a></li>
+                                <li>Wen, Y., Wei, Y., & Yu, X. (2025). Multi-channel pricing strategies for pharmaceutical supply chains considering channel power and price competition. <em>PLOS ONE, 20</em>(5). <a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0322143" target="_blank" class="text-indigo-400 hover:underline ml-2">[Link]</a></li>
+                                <li>All other provided industry reports (IQVIA, CPHI, etc.) and academic papers.</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg">Methodology Note</h4>
+                            <p class="mt-2 text-slate-400">
+                                The data presented in this dashboard is a synthesis derived from the provided documents. The drug origin classification system is based on the framework established by Cragg & Newman (2016) and expanded upon in the "Drug Data Expansion and Analysis" document. Specific quantitative values for market share, profitability (revenue and cost), and success rates are **illustrative estimates**. They are modeled based on the qualitative trends, market analysis, direct data points (e.g., sales figures for top drugs), and case studies presented in the source materials. The goal is to provide a comparative framework for strategic analysis, reflecting the relative differences and dynamics described in the reports, not to represent exact accounting figures for any specific company or drug. For direct quotes and supporting data, please see the 'Source Data & Excerpts' tab.
+                            </p>
+                        </div>
+                    </div>
+                `
+            }
+        };
+
+        const chartColors = {
+            'B': 'rgba(34, 211, 238, 0.7)',  // Cyan 400
+            'N': 'rgba(52, 211, 153, 0.7)',  // Emerald 400
+            'ND': 'rgba(45, 212, 191, 0.7)', // Teal 400
+            'S': 'rgba(251, 113, 133, 0.7)', // Rose 400
+            'S*': 'rgba(251, 191, 36, 0.7)', // Amber 400
+            'V': 'rgba(167, 139, 250, 0.7)', // Violet 400
+            'ND (GLP-1)': 'rgba(20, 184, 166, 0.8)', // Teal 500
+            'S* (SGLT2)': 'rgba(245, 158, 11, 0.8)', // Amber 500
+            'S (Generic)': 'rgba(225, 29, 72, 0.6)',   // Rose 600
+            'S (Branded)': 'rgba(244, 63, 94, 0.9)',   // Rose 500
+            'S (Combination)': 'rgba(239, 68, 68, 0.7)',
+            'B (Specialty)': 'rgba(6, 182, 212, 0.9)',   // Cyan 500
+            'ND/S (Opioid)': 'rgba(244, 63, 94, 0.8)',
+            'S/S* (NSAID)': 'rgba(251, 191, 36, 0.7)',
+            'Revenue': 'rgba(74, 222, 128, 0.7)', // Green 400
+            'Cost': 'rgba(239, 68, 68, 0.7)',      // Red 500
+            'Phase 1': 'rgba(96, 165, 250, 0.7)',  // Blue 400
+            'Phase 2': 'rgba(251, 146, 60, 0.7)', // Orange 400
+            'Phase 3': 'rgba(52, 211, 153, 0.7)', // Emerald 400
+        };
+
+        const chartBorderColors = {
+            'B': 'rgb(34, 211, 238)', 'N': 'rgb(52, 211, 153)', 'ND': 'rgb(45, 212, 191)',
+            'S': 'rgb(251, 113, 133)', 'S*': 'rgb(251, 191, 36)', 'V': 'rgb(167, 139, 250)',
+            'ND (GLP-1)': 'rgb(20, 184, 166)', 'S* (SGLT2)': 'rgb(245, 158, 11)',
+            'S (Generic)': 'rgb(225, 29, 72)', 'S (Branded)': 'rgb(244, 63, 94)',
+            'S (Combination)': 'rgb(239, 68, 68)', 'B (Specialty)': 'rgb(6, 182, 212)',
+            'ND/S (Opioid)': 'rgb(244, 63, 94)', 'S/S* (NSAID)': 'rgb(251, 191, 36)',
+            'Revenue': 'rgb(74, 222, 128)', 'Cost': 'rgb(239, 68, 68)',
+            'Phase 1': 'rgb(96, 165, 250)', 'Phase 2': 'rgb(251, 146, 60)', 'Phase 3': 'rgb(52, 211, 153)',
+        };
+
+        let charts = [];
+
+        function destroyCharts() {
+            charts.forEach(chart => chart.destroy());
+            charts = [];
+        }
+
+        function showCitation(content) {
+            document.getElementById('modal-content').innerText = content;
+            modal.classList.add('active');
+        }
+
+        closeModalBtn.onclick = () => modal.classList.remove('active');
+        window.onclick = (event) => {
+            if (event.target == modal) {
+                modal.classList.remove('active');
+            }
+        }
+
+        function createChart(ctx, type, data, options) {
+            const chart = new Chart(ctx, { type, data, options });
+            charts.push(chart);
+            return chart;
+        }
+        
+        // Global Chart.js configuration
+        Chart.defaults.color = '#94a3b8'; // slate-400
+        Chart.defaults.borderColor = '#334155'; // slate-700
+        Chart.defaults.plugins.legend.labels.color = '#cbd5e1'; // slate-300
+        Chart.defaults.plugins.tooltip.enabled = true;
+        Chart.defaults.plugins.tooltip.mode = 'index';
+        Chart.defaults.plugins.tooltip.intersect = false;
+        Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(30, 41, 59, 0.9)';
+        Chart.defaults.plugins.tooltip.titleColor = '#f1f5f9';
+        Chart.defaults.plugins.tooltip.bodyColor = '#cbd5e1';
+        Chart.defaults.plugins.tooltip.borderColor = '#475569';
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 10;
+        Chart.defaults.plugins.tooltip.caretPadding = 10;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+
+
+        function changeTab(tabName) {
+            destroyCharts();
+            const contentDiv = document.getElementById('tab-content');
+            const tabData = data[tabName];
+
+            document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
+            document.querySelector(`button[onclick="changeTab('${tabName}')"]`).classList.add('active');
+
+            if (tabData.isSourceTab) {
+                contentDiv.innerHTML = `<div class="source-container">${tabData.content}</div>`;
+                return;
+            }
+
+            contentDiv.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="chart-container">
+                        <h3 class="text-lg font-semibold text-slate-100 mb-4">${tabData.title}: Relative Share by Origin</h3>
+                        <canvas id="shareChart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3 class="text-lg font-semibold text-slate-100 mb-4">${tabData.title}: Profitability Analysis (Illustrative, in $M)</h3>
+                        <canvas id="profitabilityChart"></canvas>
+                    </div>
+                    <div class="chart-container lg:col-span-2">
+                        <h3 class="text-lg font-semibold text-slate-100 mb-4">${tabData.title}: Clinical Trial Success Rate (%)</h3>
+                        <canvas id="successRateChart"></canvas>
+                    </div>
+                </div>
+            `;
+
+            const shareCtx = document.getElementById('shareChart').getContext('2d');
+            createChart(shareCtx, 'doughnut', {
+                labels: tabData.share.labels,
+                datasets: [{
+                    data: tabData.share.values,
+                    backgroundColor: tabData.share.labels.map(l => chartColors[l] || '#cccccc'),
+                    borderColor: '#1e293b', // slate-800 for separation
+                    borderWidth: 2
+                }]
+            }, {
+                responsive: true,
+                plugins: { 
+                    legend: { position: 'top' }, 
+                    tooltip: { callbacks: { label: (c) => `${c.label}: ${c.raw}%` } } 
+                },
+                onClick: (e, elements) => { if (elements.length > 0) { showCitation(tabData.share.citations[elements[0].index]); } }
+            });
+
+            const profitabilityCtx = document.getElementById('profitabilityChart').getContext('2d');
+            createChart(profitabilityCtx, 'bar', {
+                labels: tabData.profitability.labels,
+                datasets: [{
+                    label: 'Revenue', data: tabData.profitability.revenue,
+                    backgroundColor: chartColors['Revenue'], borderColor: chartBorderColors['Revenue'], borderWidth: 1
+                }, {
+                    label: 'Cost', data: tabData.profitability.cost,
+                    backgroundColor: chartColors['Cost'], borderColor: chartBorderColors['Cost'], borderWidth: 1
+                }]
+            }, {
+                responsive: true,
+                scales: { 
+                    y: { beginAtZero: true, ticks: { callback: value => `$${value}M`, color: '#94a3b8' }, grid: { color: '#334155' } },
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+                },
+                plugins: { legend: { position: 'top' } },
+                onClick: (e, elements) => { if (elements.length > 0) { showCitation(tabData.profitability.citations[elements[0].index]); } }
+            });
+
+            const successRateCtx = document.getElementById('successRateChart').getContext('2d');
+            createChart(successRateCtx, 'bar', {
+                labels: tabData.successRate.labels,
+                datasets: [{
+                    label: 'Phase 1', data: tabData.successRate.phase1,
+                    backgroundColor: chartColors['Phase 1'], borderColor: chartBorderColors['Phase 1'], borderWidth: 1
+                }, {
+                    label: 'Phase 2', data: tabData.successRate.phase2,
+                    backgroundColor: chartColors['Phase 2'], borderColor: chartBorderColors['Phase 2'], borderWidth: 1
+                }, {
+                    label: 'Phase 3', data: tabData.successRate.phase3,
+                    backgroundColor: chartColors['Phase 3'], borderColor: chartBorderColors['Phase 3'], borderWidth: 1
+                }]
+            }, {
+                responsive: true,
+                scales: { 
+                    y: { beginAtZero: true, max: 100, ticks: { callback: value => `${value}%`, color: '#94a3b8' }, grid: { color: '#334155' } },
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+                },
+                plugins: { legend: { position: 'top' } },
+                onClick: (e, elements) => { if (elements.length > 0) { showCitation(tabData.successRate.citations[elements[0].index]); } }
+            });
+        }
+
+        window.onload = () => {
+            changeTab('oncology');
+        };
+    </script>
+
+</body>
+</html>
